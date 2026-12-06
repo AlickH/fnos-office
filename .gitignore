@@ -2,6 +2,8 @@
 *.fpk
 artifacts/
 tools/fixtures/
+*.tgz
 .DS_Store
 __pycache__/
 *.pyc
+node_modules/

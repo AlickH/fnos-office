@@ -1,80 +1,116 @@
-# fnos.office
+# fnos-office
 
-飞牛 fnOS 原生 Office 应用：在文件管理中**双击 Office 文件即可打开编辑**，基于纯前端 [VibeOffice](https://github.com/tcchen2026/VibeOffice)，本地解析、无需服务端转换。
+飞牛 fnOS 原生 Office 应用：在「文件管理」里**双击 Office 文件即可打开编辑**。
+
+前端用纯 JS 的 [VibeOffice](https://github.com/tcchen2026/VibeOffice) 在浏览器里解析文档，
+不依赖 OnlyOffice、不需要服务端转换。老格式 `.doc/.xls/.ppt`（Office 97-2003 二进制）
+由内置的 [@p10node/convert](https://www.npmjs.com/package/@p10node/convert) 在服务端转成
+OOXML 后再交给前端。
 
 ## 特性
 
-- **双击直达**：通过 `app/ui/config` 的 `fileTypes` 声明扩展名，飞牛自动加入「打开方式」，可设为默认
-- **站内打开**：在应用窗口里直接编辑，不跳新页
-- **快**：纯浏览器本地解析，实测冷启动约 1.2s（对比 OnlyOffice 服务端转换 3–10s）
+- **双击直达**：在 `app/ui/config` 的 `fileTypes` 里声明扩展名，飞牛自动加入「打开方式」
+- **站内打开**：在应用窗口内编辑，不跳新页面
 - **保存回写**：编辑后保存直接写回 NAS 原文件
-- **纯 CGI**：无常驻进程，飞牛网关按需调用
+- **老格式兼容**：`.doc/.xls/.ppt` 自动转换（只读预览，不覆盖原文件）
+- **本地解析**：文档内容不上传任何第三方服务
 
 ## 支持格式
 
 | 类型 | 扩展名 |
 | --- | --- |
-| 文档 (Quire) | `docx` `docm` `dotx` `dotm` `rtf` |
-| 表格 (Ledger) | `xlsx` `xlsm` `xltx` `xltm` `csv` `tsv` |
-| 演示 (Lectern) | `pptx` `pptm` `ppsx` `ppsm` `potx` `potm` |
-| 文本 | `md` `markdown` |
+| 文档 (Quire) | `docx` `docm` `dotx` `dotm` `doc` `rtf` `htm` `html` `txt` `md` `markdown` `zip` |
+| 表格 (Ledger) | `xlsx` `xlsm` `xltx` `xltm` `xls` `csv` `tsv` `xml` |
+| 演示 (Lectern) | `pptx` `pptm` `ppsx` `ppsm` `potx` `potm` `ppt` |
 
-**不支持**老式二进制格式 `.doc` / `.xls` / `.ppt`（Office 97–2003 OLE2），请继续使用系统自带「Office文档」。实测 VibeOffice 对这类文件会明确报错。
+超过 20MB 的文件会提示改用系统自带「Office文档」打开（纯前端渲染大文件会拖慢浏览器）。
 
-## 结构
+## 架构
 
 ```
-app/                      fnpack 打包根
-├── manifest              应用元信息
-├── cmd/                  生命周期钩子（纯 CGI，均为空实现）
-├── config/privilege      run-as: root（需读用户目录，见下）
-├── app/ui/               前端：config(fileTypes) + index.cgi + 页面 + vibeoffice
-└── app/server/           后端：office_cgi.py
+app/
+├── manifest                 应用元信息（appname=fnosoffice）
+├── cmd/main                 生命周期：启动/停止常驻 Node 服务
+├── config/privilege         run-as: root（需读用户目录，见下）
+├── ui/                      只放 config 与图标（飞牛读这里）
+│   ├── config               入口配置：gatewayPrefix / gatewaySocket / fileTypes
+│   └── images/              入口图标
+└── server/
+    ├── office_server.mjs    HTTP 服务，监听 app.sock
+    ├── converter/           @p10node/convert（老格式转换）
+    └── public/              网页资源
+        ├── index.html
+        ├── office-app.js    前端逻辑
+        └── vendor/vibeoffice/   VibeOffice 静态资源（含合并后的 _bundle.js）
 ```
 
-## 为什么需要 root
+**访问路径**：统一网关 `/app/fnosoffice` → `app.sock`
 
-用户目录为 `drwx------ alick`，普通 package 用户无法进入。CGI 以 `run-as: root` 执行才能读到 `/vol1/1000/**`。这是官方 CodeEditor 应用的同款做法。
+### 几个关键约束
+
+- **应用名不能带 `.`**：`gatewayPrefix` 格式是 `/app/{appname}`，含点会导致网关
+  静默拒绝注册（entry 表 `gateway_socket` 为空），访问返回 Not Found。
+  所以包名是 `fnosoffice` 而不是 `fnos.office`。
+- **`app/ui/` 只放 config 与图标**：网页资源在 `app/server/public/`。
+- **前端资源用绝对路径**：网关可能把页面加载在 `/app/` 而非 `/app/fnosoffice/`，
+  相对路径会解析成 `/app/xxx` 而 404。
+- **`run-as: root`**：用户目录是 `drwx------ <user>`，package 用户进不去。
+  若改用其他方式授权目录，可以降权。
 
 ## 构建
 
-需要 `fnpack`（NAS 上通常已装）：
+需要 `fnpack`（fnOS 设备上通常已装）：
 
 ```bash
-# 版本与架构在 manifest 里用占位符，构建前替换
-sed -i 's/__VERSION__/0.1.2/;s/@PLATFORM@/x86/' app/manifest
-chmod +x app/cmd/* app/app/ui/index.cgi
+# manifest 里的 version / platform 是占位符，构建前替换
+sed -i 's/__VERSION__/0.10.3/;s/@PLATFORM@/x86/' app/manifest
+chmod +x app/cmd/main
 fnpack build --nosign app
 ```
+
+产物 `fnosoffice.fpk`。
 
 ## 安装
 
 ```bash
-appcenter-cli install-fpk fnos.office.fpk
-appcenter-cli start fnos.office
+appcenter-cli install-fpk fnosoffice.fpk
+appcenter-cli start fnosoffice
 ```
 
-首次安装后在「文件管理」右键 Office 文件 →「打开方式」即可看到「Office」，也可设为默认。
+安装后在「文件管理」右键 Office 文件 →「打开方式」即可看到「Office」，
+选一次之后系统会记住。
 
-## 已知限制
+## 实现说明
 
-- 老格式 `.doc/.xls/.ppt` 不支持（见上）
-- 保存时通过拦截 Blob 下载写回，若 VibeOffice 改版保存机制需同步调整
-- 首次打开需加载约 14MB 前端资源，之后走浏览器缓存
+### 文件传输
 
-## 老格式支持（.doc / .xls / .ppt）
+前端通过 `/api/raw` 拿**原始字节**（`application/octet-stream`），
+不用 JSON + base64——后者会让体积膨胀 33%，且前端要 `atob` 加逐字节循环，
+几 MB 的文件就会阻塞主线程导致整个 fnOS 桌面卡住。
 
-Office 97-2003 是 OLE2 二进制容器，VibeOffice 无法直接解析。本应用内置
-[`@p10node/convert`](https://www.npmjs.com/package/@p10node/convert)（MIT，零依赖，约 1.5MB 代码）在打开时先转成 OOXML：
+### 老格式转换
 
 ```
-双击 .doc → 后端检测 OLE2 头 d0cf11e0 → office-convert 转 docx → VibeOffice 打开
+双击 .doc → 检测 OLE2 头 d0cf11e0 → convert(bytes) 转 docx → 打开
 ```
 
-- **缓存**：按「源文件大小 + mtime + 扩展名」哈希缓存在 `TRIM_PKGVAR/convert_cache/`，同一文件只转一次
-- **实测速度**：`.doc` 0.27s、`.xls` 0.39s、`.ppt` 0.6s（28MB ppt 也是这个量级）
-- **只读语义**：老格式是转换后的副本，保存不会写回原文件（避免把二进制 .doc 覆盖成 docx），会提示用户
-- **运行时**：需要 Node.js（优先用 fnOS 的 `nodejs_v24`，其次 PATH 里的 node）
+- 纯内存转换，不产生中间文件
+- 结果按「路径 + 大小 + mtime」哈希缓存在 `TRIM_PKGVAR/convert_cache/`
+- 老格式是转换后的副本，保存**不会**写回原文件，会提示用户
 
-对比其他方案：`x2t`（OnlyOffice 自带）172MB、LibreOffice nogui 170MB，
-`@p10node/convert` 只需约 1.5MB 代码，且转换更快、零外部依赖。
+### 性能
+
+- 静态资源走 gzip + ETag（二次请求 304）
+- `quire/ledger/lectern` 各自的脚本已按原顺序合并为单个 `_bundle.js`
+  （58 个请求 → 1 个）
+- 纯前端解析的固有开销仍在：2.4MB JS（gzip 后约 700KB），
+  首次打开需要下载解析，之后走浏览器缓存
+
+## 第三方代码
+
+本仓库包含 VibeOffice 与 @p10node/convert 的构建产物，
+许可证见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。本项目自身的 MIT 许可不覆盖它们。
+
+## 许可
+
+[MIT](LICENSE)
