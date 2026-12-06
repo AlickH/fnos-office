@@ -1,0 +1,49 @@
+{
+  ".url": {
+    "fnosoffice.Main": {
+      "title": "Office",
+      "icon": "images/icon_{0}.png",
+      "type": "iframe",
+      "protocol": "",
+      "gatewayPrefix": "/app/fnosoffice",
+      "gatewaySocket": "app.sock",
+      "url": "/app/fnosoffice",
+      "allUsers": false,
+      "noDisplay": false,
+      "control": {
+        "accessPerm": "readonly",
+        "portPerm": "readonly",
+        "pathPerm": "readonly"
+      },
+      "fileTypes": [
+        "docx",
+        "docm",
+        "dotx",
+        "dotm",
+        "rtf",
+        "htm",
+        "html",
+        "txt",
+        "md",
+        "markdown",
+        "zip",
+        "xlsx",
+        "xlsm",
+        "xltx",
+        "xltm",
+        "csv",
+        "tsv",
+        "xml",
+        "pptx",
+        "pptm",
+        "ppsx",
+        "ppsm",
+        "potx",
+        "potm",
+        "doc",
+        "xls",
+        "ppt"
+      ]
+    }
+  }
+}

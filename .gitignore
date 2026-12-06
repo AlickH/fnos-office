@@ -1,0 +1,7 @@
+# 构建产物（可重新生成）
+*.fpk
+artifacts/
+tools/fixtures/
+.DS_Store
+__pycache__/
+*.pyc

@@ -1,0 +1,17 @@
+appname=fnosoffice
+version=__VERSION__
+display_name=Office
+desc=`<div>在飞牛文件管理中双击即可打开和编辑 NAS 上的 Office 文档，基于纯前端的 VibeOffice，本地解析、无需服务端转换。</div><div>文档：docx docm dotx dotm rtf htm html txt md markdown zip；表格：xlsx xlsm xltx xltm csv tsv xml；演示：pptx pptm ppsx ppsm potx potm。</div><div>老格式（.doc / .xls / .ppt，Office 97-2003 二进制）会自动转换为对应新格式后打开，原文件不会被修改。</div>`
+platform=@PLATFORM@
+source=thirdparty
+maintainer=AlickH
+distributor=AlickH
+desktop_uidir=ui
+desktop_applaunchname=fnosoffice.Main
+os_min_version=1.1.3100
+install_dep_apps=nodejs_v24
+micro_app=true
+ctl_stop=true
+checkport=false
+disable_authorization_path=true
+changelog=首个版本：双击打开 NAS 上的 Office 文档，支持编辑与保存回写。
